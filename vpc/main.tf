@@ -11,7 +11,7 @@ resource "aws_vpc" "myvpc" {
 }
 
 resource "aws_subnet" "pb_sn"{
-    vpc_id = aws_vpc.myvpc.vpc_id
+    vpc_id = aws_vpc.myvpc.id
     cidr_block = "10.0.1.0/24"
     # each ec2 instance would get a public ip address automatically
     map_public_ip_on_launch = true
