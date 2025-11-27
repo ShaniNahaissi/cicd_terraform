@@ -1,93 +1,203 @@
-# cicd_terraform
+# AWS Infrastructure with Terraform & GitLab CI/CD
 
+Automated AWS infrastructure deployment using Terraform with a complete GitLab CI/CD pipeline.
+This project demonstrates Infrastructure as Code (IaC) best practices with modular design, remote state management, and automated deployment workflows.
 
+![Terraform](https://img.shields.io/badge/Terraform-7B42BC?style=for-the-badge&logo=terraform&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-232F3E?style=for-the-badge&logo=amazon-aws&logoColor=white)
+![GitLab CI](https://img.shields.io/badge/GitLab_CI-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white)
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Architecture Overview
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/ShaniNahaissi/cicd_terraform.git
-git branch -M main
-git push -uf origin main
+┌─────────────────────────────────────────────────────────────┐
+│                        AWS Cloud                            │
+│  ┌───────────────────────────────────────────────────────┐  │
+│  │                    VPC (10.0.0.0/16)                  │  │
+│  │  ┌─────────────────────────────────────────────────┐  │  │
+│  │  │           Public Subnet (10.0.1.0/24)           │  │  │
+│  │  │              eu-central-1a                      │  │  │
+│  │  │  ┌─────────────────────────────────────────┐    │  │  │
+│  │  │  │           EC2 Instance                  │    │  │  │
+│  │  │  │            (t2.micro)                   │    │  │  │
+│  │  │  │         Security Group:                 │    │  │  │
+│  │  │  │         - Inbound: SSH (22)             │    │  │  │
+│  │  │  │         - Outbound: All traffic         │    │  │  │
+│  │  │  └─────────────────────────────────────────┘    │  │  │
+│  │  └─────────────────────────────────────────────────┘  │  │
+│  └───────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│                    State Management                         │
+│  ┌──────────────────┐    ┌─────────────────────────────┐    │
+│  │    S3 Bucket     │    │      DynamoDB Table         │    │
+│  │  (State File)    │◄──►│     (State Locking)         │    │
+│  └──────────────────┘    └─────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-## Integrate with your tools
+## Project Structure
 
-- [ ] [Set up project integrations](https://gitlab.com/ShaniNahaissi/cicd_terraform/-/settings/integrations)
+```
+.
+├── .gitignore              # Git Ignore file for Terraform
+├── .gitlab-ci.yml          # CI/CD pipeline configuration
+├── backend.tf              # S3 remote state configuration
+├── provider.tf             # AWS provider settings
+├── main.tf                 # Root module - orchestrates VPC and Web modules
+├── variables.tf            # Root-level variables
+├── vpc/                    # VPC Module
+│   ├── main.tf             # VPC, Subnet, Security Group resources
+│   ├── variables.tf        # Module variables
+│   └── outputs.tf          # Exports subnet and security group IDs
+└── web/                    # Web/EC2 Module
+    ├── main.tf             # EC2 instance configuration
+    ├── variables.tf        # Module variables (sg, sn)
+    └── outputs.tf          # Module outputs
+```
 
-## Collaborate with your team
+## CI/CD Pipeline
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+The GitLab CI/CD pipeline consists of four stages:
 
-## Test and Deploy
+```
+┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
+│   Validate   │───►│     Plan     │───►│    Apply     │───►│   Destroy    │
+│              │    │              │    │   (Manual)   │    │   (Manual)   │
+│ - tf validate│    │ - tf plan    │    │ - tf apply   │    │ - tf destroy │
+└──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘
+     Auto               Auto              Manual Trigger     Manual Trigger
+```
 
-Use the built-in continuous integration in GitLab.
+| Stage | Description | Trigger |
+|-------|-------------|---------|
+| **Validate** | Checks Terraform configuration syntax and validity | Automatic |
+| **Plan** | Creates execution plan and saves as artifact | Automatic |
+| **Apply** | Deploys infrastructure to AWS | Manual |
+| **Destroy** | Tears down all infrastructure | Manual |
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## Prerequisites
 
-***
+Before using this project, ensure you have:
 
-# Editing this README
+- AWS Account with appropriate permissions
+- GitLab account with CI/CD enabled
+- S3 bucket for Terraform state storage
+- DynamoDB table for state locking
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Configuration
 
-## Suggestions for a good README
+### 1. AWS Backend Setup
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Create the S3 bucket and DynamoDB table for state management:
+I wrote terraform files for that in a different repo
+- GitLab CI/CD Terraform Bootstrap project: [@cicd_terraform_bootstrap](https://gitlab.com/ShaniNahaissi/cicd_terraform_bootstrap)
 
-## Name
-Choose a self-explaining name for your project.
+### 2. GitLab CI/CD Variables
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Configure the following variables in GitLab (Settings → CI/CD → Variables):
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+| Variable | Description | Protected | Masked |
+|----------|-------------|-----------|--------|
+| `MY_AWS_ACCESS_KEY` | AWS Access Key ID | ✅ | ✅ |
+| `MY_SECRET_KEY` | AWS Secret Access Key | ✅ | ✅ |
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### 3. Customize Configuration
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Update the following files according to your requirements:
+
+**backend.tf** - Update bucket name:
+```hcl
+terraform {
+  backend "s3" {
+    bucket         = "your-bucket-name"
+    dynamodb_table = "state-lock"
+    key            = "state/terraform.tfstate"
+    region         = "eu-central-1"
+    encrypt        = true
+  }
+}
+```
+
+**vpc/main.tf** - Modify CIDR blocks or availability zone as needed:
+```hcl
+cidr_block        = "10.0.0.0/16"      # VPC CIDR
+cidr_block        = "10.0.1.0/24"      # Subnet CIDR
+availability_zone = "eu-central-1a"    # AZ
+```
+
+**web/main.tf** - Update AMI ID for your region:
+```hcl
+ami           = "ami-0a6793a25df710b06"  # Ubuntu in eu-central-1
+instance_type = "t2.micro"
+```
 
 ## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Local Development
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+# Initialize Terraform
+terraform init
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+# Validate configuration
+terraform validate
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+# Preview changes
+terraform plan
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+# Apply infrastructure
+terraform apply
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+# Destroy infrastructure
+terraform destroy
+```
+
+### GitLab CI/CD
+
+1. Push changes to the repository
+2. Pipeline automatically runs **Validate** and **Plan** stages
+3. Review the plan output in the pipeline
+4. Manually trigger **Apply** to deploy infrastructure
+5. Manually trigger **Destroy** when cleanup is needed
+
+## Module Details
+
+### VPC Module
+
+Creates the networking layer:
+- **VPC** with DNS support enabled
+- **Public Subnet** with auto-assign public IP
+- **Security Group** allowing SSH access (port 22)
+
+**Outputs:**
+- `pb_sn` - Public subnet ID
+- `pb_sg` - Security group ID
+
+### Web Module
+
+Provisions compute resources:
+- **EC2 Instance** (t2.micro) deployed in the public subnet
+- Attached to the VPC's security group
+
+**Inputs:**
+- `sn` - Subnet ID (from VPC module)
+- `sg` - Security Group ID (from VPC module)
+
+## Security Considerations
+
+- AWS credentials are stored as masked CI/CD variables
+- State file is encrypted in S3
+- DynamoDB provides state locking to prevent concurrent modifications
+- Apply and Destroy stages require manual approval
+
+## Author
+
+**Shani Nahaissi**
+
+- GitLab: [@ShaniNahaissi](https://gitlab.com/ShaniNahaissi)
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+This project is open source and available under the [MIT License](LICENSE).
