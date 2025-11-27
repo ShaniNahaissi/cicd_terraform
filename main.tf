@@ -7,5 +7,5 @@ module "vpc" {
 module "ec2" {
     source = "./web"
     sn = module.vpc.pb_sn
-    sg = module.vpc.sg
+    sg = module.vpc.pb_sg
 }
